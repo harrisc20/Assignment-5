@@ -1,0 +1,118 @@
+import pyodbc
+import os
+
+# ---------------------------------------
+# 1. Create Access database file
+# ---------------------------------------
+db_file = "BooksDatabase.accdb"
+
+# Delete existing file if re-running
+if os.path.exists(db_file):
+    os.remove(db_file)
+
+# Create empty file
+with open(db_file, "wb") as f:
+    pass
+
+# ---------------------------------------
+# 2. Connect to the Access database
+# ---------------------------------------
+conn_str = (
+    r"DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};"
+    rf"DBQ={db_file};"
+)
+conn = pyodbc.connect(conn_str)
+cursor = conn.cursor()
+
+# ---------------------------------------
+# 3. Create the Publishers table
+# ---------------------------------------
+cursor.execute("""
+CREATE TABLE Publishers (
+    PublisherID AUTOINCREMENT PRIMARY KEY,
+    PublisherName TEXT(100),
+    City TEXT(50),
+    Country TEXT(50),
+    FoundedYear INTEGER
+)
+""")
+
+# ---------------------------------------
+# 4. Create the Books table
+# ---------------------------------------
+cursor.execute("""
+CREATE TABLE Books (
+    BookID AUTOINCREMENT PRIMARY KEY,
+    Title TEXT(150),
+    Author TEXT(100),
+    YearPublished INTEGER,
+    Genre TEXT(50),
+    PublisherID INTEGER,
+    FOREIGN KEY (PublisherID) REFERENCES Publishers(PublisherID)
+)
+""")
+
+# ---------------------------------------
+# 5. Insert sample Publishers
+# ---------------------------------------
+publishers = [
+    ('Penguin Books', 'New York', 'USA', 1935),
+    ('HarperCollins', 'London', 'UK', 1817),
+    ('Random House', 'New York', 'USA', 1927),
+    ('Simon & Schuster', 'New York', 'USA', 1924),
+    ('Scholastic Press', 'Boston', 'USA', 1920),
+    ('Vintage Books', 'London', 'UK', 1954)
+]
+
+cursor.executemany("""
+INSERT INTO Publishers (PublisherName, City, Country, FoundedYear)
+VALUES (?, ?, ?, ?)
+""", publishers)
+
+# ---------------------------------------
+# 6. Insert sample Books
+# ---------------------------------------
+books = [
+    ('To Kill a Mockingbird', 'Harper Lee', 1960, 'Fiction', 1),
+    ('1984', 'George Orwell', 1949, 'Dystopian', 6),
+    ('The Great Gatsby', 'F. Scott Fitzgerald', 1925, 'Classic', 3),
+    ('The Catcher in the Rye', 'J.D. Salinger', 1951, 'Fiction', 4),
+    ('Moby-Dick', 'Herman Melville', 1851, 'Adventure', 2),
+    ('The Hobbit', 'J.R.R. Tolkien', 1937, 'Fantasy', 1),
+    ('Pride and Prejudice', 'Jane Austen', 1813, 'Romance', 6),
+    ('The Hunger Games', 'Suzanne Collins', 2008, 'Sci-Fi', 5),
+    ('Fahrenheit 451', 'Ray Bradbury', 1953, 'Dystopian', 3),
+    ('The Fault in Our Stars', 'John Green', 2012, 'Young Adult', 5),
+    ('The Alchemist', 'Paulo Coelho', 1988, 'Fiction', 2),
+    ('The Da Vinci Code', 'Dan Brown', 2003, 'Thriller', 4),
+    ('War and Peace', 'Leo Tolstoy', 1867, 'Historical', 3),
+    ('The Shining', 'Stephen King', 1977, 'Horror', 1)
+]
+
+cursor.executemany("""
+INSERT INTO Books (Title, Author, YearPublished, Genre, PublisherID)
+VALUES (?, ?, ?, ?, ?)
+""", books)
+
+conn.commit()
+
+# ---------------------------------------
+# 7. Create a Query (Access stores queries as Views)
+# ---------------------------------------
+cursor.execute("""
+CREATE VIEW BooksWithPublishers AS
+SELECT 
+    Books.Title,
+    Books.Author,
+    Books.Genre,
+    Publishers.PublisherName,
+    Publishers.City
+FROM Books
+INNER JOIN Publishers
+ON Books.PublisherID = Publishers.PublisherID;
+""")
+
+conn.commit()
+conn.close()
+
+print("Access database created successfully: BooksDatabase.accdb")
